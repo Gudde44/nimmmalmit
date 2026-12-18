@@ -65,6 +65,7 @@ function createApp({ dbFile = ':memory:', env = process.env } = {}) {
     bestaetigt: 'Fest gebucht. Kontaktdaten und Codes stehen unten und kamen per E-Mail.',
     abgeholt: 'Abholung bestätigt. Gute Fahrt!', zugestellt: 'Zugestellt. Danke fürs Mitnehmen!',
     danke: 'Danke für deine Bewertung!',
+    gespeichert: 'Vorlieben gespeichert. Zum Wischen kommt jetzt nur, was dazu passt.',
   };
   const msgOf = (q) => MSG[Object.keys(MSG).find((k) => q[k])];
 
@@ -101,7 +102,10 @@ function createApp({ dbFile = ':memory:', env = process.env } = {}) {
   app.post('/sendung/:token/annehmen/:id', act((r) => market.senderAccept(r.params.token, r.params.id), senderPage, 'bestaetigt'));
   app.post('/sendung/:token/bewerten/:id', act((r) => market.rate('sender', r.params.token, r.params.id, r.body.stars, r.body.comment), senderPage, 'danke'));
 
+  app.post('/sendung/:token/vorlieben', act((r) => market.setRequestPrefs(r.params.token, r.body), senderPage, 'gespeichert'));
+
   app.get('/fahrt/:token', (req, res) => driverPage(req, res));
+  app.post('/fahrt/:token/vorlieben', act((r) => market.setRidePrefs(r.params.token, r.body), driverPage, 'gespeichert'));
   app.post('/fahrt/:token/anbieten/:reqId', act((r) => market.driverOffer(r.params.token, r.params.reqId), driverPage, 'angeboten'));
   app.post('/fahrt/:token/zusagen/:id', act((r) => market.driverAccept(r.params.token, r.params.id), driverPage, 'angeboten'));
   app.post('/fahrt/:token/ablehnen/:id', act((r) => market.driverDecline(r.params.token, r.params.id), driverPage, 'ok'));

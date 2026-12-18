@@ -6,7 +6,7 @@ const { setSQL } = require('./shims/sqlite');
 const { createApp } = require('../src/app');
 const pricing = require('./gen/price-script');
 
-const KEY = 'nimmmalmit-demo-db-v2';
+const KEY = 'nimmmalmit-demo-db-v3';
 const day = (n) => { const d = new Date(Date.now() + n * 864e5); return new Date(d - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 10); };
 const $ = (s) => document.querySelector(s);
 let ctx; // { app, db, market }
@@ -19,9 +19,15 @@ async function seed(market) {
     ['Mia T.', 'München', 'Nürnberg', 'Berlin', 4, 'M', 'Kombi'],
     ['Ali D.', 'Frankfurt', '', 'Hamburg', 6, 'L', 'SUV'],
   ];
+  // Vorlieben: Paul nimmt keine Möbel und Pflanzen, Sina will höchstens 25 km Umweg
+  const PREFS = {
+    'Paul M.': { prefs: 1, accepts: ['paket', 'essen', 'zerbrechlich', 'elektronik'] },
+    'Sina K.': { prefs: 1, accepts: Object.keys(require('../src/geo').CATEGORIES), max_detour_km: '25' },
+  };
   const rt = [];
   for (const [name, from_city, via, to_city, d, max_size, vehicle] of rides) {
-    const { ride } = await market.createRide({ name, email: `${name.split(' ')[0].toLowerCase()}@beispiel.de`, from_city, via, to_city, date: day(d), max_size, vehicle, agb: 1 });
+    const prefs = PREFS[name] || {};
+    const { ride } = await market.createRide({ name, email: `${name.split(' ')[0].toLowerCase()}@beispiel.de`, from_city, via, to_city, date: day(d), max_size, vehicle, agb: 1, ...prefs });
     rt.push(ride.token);
   }
   const reqs = [
@@ -34,9 +40,11 @@ async function seed(market) {
     ['Jule N.', 'Frankfurt', 'Leipzig', 0, 6, 'S', 'Geburtstagsgeschenk für Oma'],
     ['Max L.', 'Erfurt', 'Berlin', 1, 9, 'M', 'Gitarre im Koffer'],
   ];
+  const CATS = {"Anna B.": "essen", "Tom W.": "paket", "Eva S.": "zerbrechlich", "Ben F.": "moebel", "Lena H.": "paket", "Kai P.": "elektronik", "Jule N.": "paket", "Max L.": "zerbrechlich"};
   const rq = [];
   for (const [name, from_city, to_city, a, b, size, description] of reqs) {
-    const { request } = await market.createRequest({ name, email: `${name.split(' ')[0].toLowerCase()}@beispiel.de`, phone: '0170 0000000', from_city, to_city, date_from: day(a), date_to: day(b), size, description, agb: 1 });
+    const category = CATS[name];
+    const { request } = await market.createRequest({ category, name, email: `${name.split(' ')[0].toLowerCase()}@beispiel.de`, phone: '0170 0000000', from_city, to_city, date_from: day(a), date_to: day(b), size, description, agb: 1 });
     rq.push(request);
   }
   await market.driverOffer(rt[0], rq[0].id);
@@ -133,7 +141,7 @@ document.addEventListener('submit', (e) => {
   const f = e.target;
   e.preventDefault();
   const data = {};
-  for (const [k, v] of new FormData(f, e.submitter)) data[k] = v;
+  for (const [k, v] of new FormData(f, e.submitter)) data[k] = k in data ? [].concat(data[k], v) : v;
   const action = f.getAttribute('action') || current.split('?')[0];
   if ((f.getAttribute('method') || 'get').toLowerCase() === 'post') go('POST', action, data);
   else go('GET', action + '?' + new URLSearchParams(data));

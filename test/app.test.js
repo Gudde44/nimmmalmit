@@ -172,3 +172,26 @@ test('Backoffice verlangt Passwort', async () => {
   assert.equal((await fetch(base + '/admin')).status, 401);
   assert.equal((await fetch(base + '/admin', { headers: { authorization: 'Basic ' + Buffer.from('x:falsch').toString('base64') } })).status, 401);
 });
+
+test('Vorlieben des Fahrers: Art der Sachen und Höchst-Umweg', () => {
+  const base = { from_city: 'Mannheim', to_city: 'Berlin', date: future(3), max_size: 'L' };
+  const req = { from_city: 'Frankfurt', to_city: 'Berlin', size: 'M', date_from: future(1), date_to: future(5) };
+  assert.ok(geo.matchRideRequest({ ...base, accepts: 'paket,essen' }, { ...req, category: 'essen' }));
+  assert.equal(geo.matchRideRequest({ ...base, accepts: 'paket,essen' }, { ...req, category: 'moebel' }), null);
+  assert.ok(geo.matchRideRequest({ ...base, accepts: null }, { ...req, category: 'moebel' }), 'ohne Vorlieben nimmt er alles');
+  const far = { from_city: 'Gießen', to_city: 'Berlin', size: 'M', date_from: future(1), date_to: future(5) };
+  const d = geo.matchRideRequest(base, far);
+  if (d && d.detourKm > 5) assert.equal(geo.matchRideRequest({ ...base, max_detour_km: 5 }, far), null);
+});
+
+test('Wischen zeigt nur Passendes; Absender kann nur bewertete Fahrer wollen', async () => {
+  const { market } = createApp({ env: {} });
+  const { ride } = await market.createRide({ name: 'F', email: 'f@x.de', from_city: 'Mannheim', to_city: 'Berlin', date: future(3), max_size: 'L', agb: 1, prefs: 1, accepts: ['paket'] });
+  const mk = (category, extra = {}) => market.createRequest({ name: 'A', email: 'a@x.de', from_city: 'Frankfurt', to_city: 'Berlin', date_from: future(1), date_to: future(5), size: 'M', description: 'x', agb: 1, prefs: 1, category, ...extra });
+  await mk('paket'); await mk('moebel'); await mk('paket', { rated_only: 1 });
+  const cats = market.requestsForRide(ride).map((x) => x.req.category);
+  assert.deepEqual(cats, ['paket'], 'Möbel und „nur bewertete Fahrer“ fallen weg');
+  market.setRidePrefs(ride.token, { prefs: 1, accepts: ['paket', 'moebel'] });
+  assert.equal(market.requestsForRide(market.q.ride.get(ride.id)).length, 2);
+  assert.throws(() => market.setRidePrefs(ride.token, { prefs: 1 }), /mindestens eine/);
+});

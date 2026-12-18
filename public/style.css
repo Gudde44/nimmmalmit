@@ -259,3 +259,18 @@ input, textarea, select { font: inherit; }
 .swipe-empty { position: absolute; inset: 0; display: none; place-content: center; text-align: center; border: 2px dashed #c5d3e3; border-radius: 16px; }
 .swipe-stack.done .swipe-empty { display: grid; }
 @media (prefers-reduced-motion: reduce) { .swipe-card { transition: none; } }
+
+/* Vorlieben */
+.chips { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
+.chip input { position: absolute; opacity: 0; pointer-events: none; }
+.chip span { display: inline-block; padding: .45em .9em; border: 1.5px solid #b8c4d2; border-radius: 999px; font-weight: 600; font-size: .9rem; cursor: pointer; background: #fff; min-height: 36px; }
+.chip input:checked + span { background: var(--blue); border-color: var(--blue); color: #fff; }
+.chip input:focus-visible + span { outline: 3px solid var(--yellow); outline-offset: 2px; }
+.prefs summary { cursor: pointer; display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: baseline; }
+.prefs form { margin-top: 14px; }
+.prefs-inline { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 12px; }
+.prefs-inline .check { margin: 0; }
+.form-grid > *, .row > *, .size-pick > * { min-width: 0; }
+.chip, .size-pick label { position: relative; }
+.chip input, .size-pick input { left: 0; top: 0; width: 1px; height: 1px; }
+.check { display: block; } .check input { margin: 0 8px 0 0; vertical-align: -2px; }

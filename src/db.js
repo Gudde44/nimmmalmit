@@ -9,7 +9,8 @@ CREATE TABLE IF NOT EXISTS requests (
   name TEXT NOT NULL, email TEXT NOT NULL, phone TEXT,
   from_city TEXT NOT NULL, to_city TEXT NOT NULL,
   date_from TEXT NOT NULL, date_to TEXT NOT NULL,
-  size TEXT NOT NULL, description TEXT NOT NULL, item_value INTEGER,
+  size TEXT NOT NULL, category TEXT, rated_only INTEGER NOT NULL DEFAULT 0,
+  description TEXT NOT NULL, item_value INTEGER,
   listing_url TEXT,
   price_driver INTEGER NOT NULL, price_fee INTEGER NOT NULL, distance_km INTEGER NOT NULL,
   status TEXT NOT NULL DEFAULT 'offen',
@@ -21,7 +22,7 @@ CREATE TABLE IF NOT EXISTS rides (
   token TEXT UNIQUE NOT NULL,
   name TEXT NOT NULL, email TEXT NOT NULL, phone TEXT,
   from_city TEXT NOT NULL, via TEXT, to_city TEXT NOT NULL,
-  date TEXT NOT NULL, max_size TEXT NOT NULL,
+  date TEXT NOT NULL, max_size TEXT NOT NULL, accepts TEXT, max_detour_km INTEGER,
   ride_url TEXT, vehicle TEXT,
   status TEXT NOT NULL DEFAULT 'aktiv',
   note TEXT,
@@ -55,10 +56,23 @@ CREATE TABLE IF NOT EXISTS mails (
 );
 `;
 
+// Spalten, die nach dem ersten Start dazukamen (Vorlieben fürs Matching).
+const ADDED = {
+  requests: { category: 'TEXT', rated_only: 'INTEGER NOT NULL DEFAULT 0' },
+  rides: { accepts: 'TEXT', max_detour_km: 'INTEGER' },
+};
+function migrate(db) {
+  for (const [table, cols] of Object.entries(ADDED)) {
+    const have = new Set(db.prepare(`PRAGMA table_info(${table})`).all().map((c) => c.name));
+    for (const [col, type] of Object.entries(cols)) if (!have.has(col)) db.exec(`ALTER TABLE ${table} ADD COLUMN ${col} ${type}`);
+  }
+}
+
 function open(file) {
   const db = new DatabaseSync(file);
   db.exec('PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON;');
   db.exec(SCHEMA);
+  migrate(db);
   return db;
 }
 

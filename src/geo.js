@@ -95,6 +95,14 @@ function sizeFits(rideMax, reqSize) {
   return SIZE_ORDER.indexOf(rideMax) >= SIZE_ORDER.indexOf(reqSize);
 }
 
+// Art der Sachen: Absender wählen eine, Fahrer haken an, was sie mitnehmen.
+const CATEGORIES = {
+  paket: 'Paket, Karton, Tasche', essen: 'Essen & Kühlware', zerbrechlich: 'Zerbrechliches',
+  elektronik: 'Elektronik', moebel: 'Möbel & Sperriges', pflanzen: 'Pflanzen',
+};
+const DETOUR_CHOICES = [5, 10, 25, 50];
+const acceptsList = (ride) => (ride.accepts ? ride.accepts.split(',').filter((c) => CATEGORIES[c]) : Object.keys(CATEGORIES));
+
 // Prüft, ob eine Anfrage zu einer Fahrt passt. Gibt null oder {detourKm} zurück.
 function matchRideRequest(ride, req) {
   if (!sizeFits(ride.max_size, req.size)) return null;
@@ -102,6 +110,9 @@ function matchRideRequest(ride, req) {
   const route = rideRoute(ride);
   const d = detour(route, req.from_city, req.to_city);
   if (d > maxDetour(route)) return null;
+  // Vorlieben des Fahrers: Art der Sachen und eigener Höchst-Umweg
+  if (req.category && !acceptsList(ride).includes(req.category)) return null;
+  if (ride.max_detour_km != null && d > ride.max_detour_km) return null;
   return { detourKm: Math.round(d) };
 }
 
@@ -111,6 +122,6 @@ function rideRoute(ride) {
 }
 
 module.exports = {
-  CITIES, SIZES, SIZE_ORDER, FEE_RATE,
+  CITIES, SIZES, SIZE_ORDER, FEE_RATE, CATEGORIES, DETOUR_CHOICES, acceptsList,
   normCity, km, routeKm, price, detour, maxDetour, sizeFits, matchRideRequest, rideRoute,
 };
