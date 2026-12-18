@@ -154,6 +154,8 @@ function requestForm(v = {}, errors) {
     </fieldset>
     <fieldset><legend>Was soll mit?</legend>
       <div class="size-pick">${geo.SIZE_ORDER.map((s) => html`<label><input type="radio" name="size" value="${s}"${s === size ? raw(' checked') : ''}><span>${sizeIcon(s)}<b>${s} – ${geo.SIZES[s].label}</b><small>${geo.SIZES[s].hint}</small></span></label>`)}</div>
+      <div class="field"><span class="lbl">Art der Sache</span><div class="chips">${Object.entries(geo.CATEGORIES).map(([k, l]) => html`<label class="chip"><input type="radio" name="category" value="${k}"${(v.category || 'paket') === k ? raw(' checked') : ''}><span>${l}</span></label>`)}</div>
+      <small class="hint">Es sehen nur Fahrer deine Anfrage, die so etwas mitnehmen.</small></div>
       ${field('Beschreibung', html`<textarea name="description" rows="3" required placeholder="z. B. Gerahmtes Bild 60 × 80 cm, gut verpackt">${val(v, 'description')}</textarea>`)}
       <div class="row">${field('Warenwert in € (optional)', html`<input type="number" min="0" name="item_value" value="${val(v, 'item_value')}">`)}
       ${field('Link zur Kleinanzeige (optional)', html`<input type="url" name="listing_url" value="${val(v, 'listing_url')}" placeholder="https://">`)}</div>
@@ -162,6 +164,10 @@ function requestForm(v = {}, errors) {
       <div class="row">${field('Name', html`<input name="name" value="${val(v, 'name')}" required autocomplete="name">`)}
       ${field('E-Mail', html`<input type="email" name="email" value="${val(v, 'email')}" required autocomplete="email">`)}</div>
       ${field('Telefon / WhatsApp (optional)', html`<input name="phone" value="${val(v, 'phone')}" autocomplete="tel">`, 'Bekommt der Fahrer erst, wenn du sein Angebot bestätigt hast.')}
+    </fieldset>
+    <fieldset><legend>Deine Vorlieben</legend>
+      <label class="check"><input type="checkbox" name="rated_only" value="1"${v.rated_only ? raw(' checked') : ''}> Nur Fahrer, die schon Bewertungen haben</label>
+      <input type="hidden" name="prefs" value="1">
     </fieldset>
     <label class="check"><input type="checkbox" name="agb" value="1"${v.agb ? raw(' checked') : ''}> Ich schicke nichts aus der Liste der <a href="/regeln" target="_blank">verbotenen Güter</a> und habe die <a href="/datenschutz" target="_blank">Datenschutzhinweise</a> gelesen.</label>
     <input class="hp" name="website" tabindex="-1" autocomplete="off" aria-hidden="true">
@@ -174,6 +180,15 @@ function requestForm(v = {}, errors) {
     <ol class="mini"><li>Passende Fahrer sehen deine Anfrage und bieten an.</li><li>Du bestätigst ein Angebot per Link aus der E-Mail.</li><li>Ihr bekommt Kontakt und Codes für Abholung und Zustellung.</li></ol>
   </aside>
 </div>${cityList}</section>`);
+}
+
+// Vorlieben-Felder für Fahrer (Formular „Fahrt anbieten“ und Seite der Fahrt).
+function prefsFields(v) {
+  const acc = v ? [].concat(v.accepts == null ? Object.keys(geo.CATEGORIES) : v.accepts).flatMap((x) => String(x).split(',')) : Object.keys(geo.CATEGORIES);
+  const det = v && v.max_detour_km ? Number(v.max_detour_km) : '';
+  return html`<div class="chips">${Object.entries(geo.CATEGORIES).map(([k, l]) => html`<label class="chip"><input type="checkbox" name="accepts" value="${k}"${acc.includes(k) ? raw(' checked') : ''}><span>${l}</span></label>`)}</div>
+  ${field('Höchstens so viel Umweg', html`<select name="max_detour_km"><option value="">Standard (bis 25 km)</option>${geo.DETOUR_CHOICES.map((d) => html`<option value="${d}"${det === d ? raw(' selected') : ''}>${d} km</option>`)}</select>`)}
+  <input type="hidden" name="prefs" value="1">`;
 }
 
 function rideForm(v = {}, errors) {
@@ -193,6 +208,10 @@ function rideForm(v = {}, errors) {
     </fieldset>
     <fieldset><legend>Wie viel Platz ist frei?</legend>
       <div class="size-pick">${geo.SIZE_ORDER.map((s) => html`<label><input type="radio" name="max_size" value="${s}"${s === size ? raw(' checked') : ''}><span>${sizeIcon(s)}<b>bis ${s}</b><small>${geo.SIZES[s].hint}</small></span></label>`)}</div>
+    </fieldset>
+    <fieldset><legend>Was nimmst du mit?</legend>
+      ${prefsFields(v.prefs ? v : null)}
+      <small class="hint">Zum Wischen bekommst du nur, was zu diesen Vorlieben passt.</small>
     </fieldset>
     <fieldset><legend>Deine Kontaktdaten</legend>
       <div class="row">${field('Name', html`<input name="name" value="${val(v, 'name')}" required autocomplete="name">`)}
@@ -234,12 +253,23 @@ function sendung(req, { matches, hits, msg, err, ratingOf, ratingsFor }) {
   <div class="card">
     <div class="head-row"><div><p class="eyebrow">Sendung #${req.id}</p><h1>${req.from_city} → ${req.to_city}</h1></div>${pill(req.status, REQUEST_LABEL)}</div>
     <dl class="facts"><div><dt>Was</dt><dd>${req.description}</dd></div><div><dt>Größe</dt><dd>${sizeTxt(req.size)}</dd></div>
+    ${req.category ? html`<div><dt>Art</dt><dd>${geo.CATEGORIES[req.category]}</dd></div>` : ''}
     <div><dt>Zeitraum</dt><dd>${fmtDate(req.date_from)} – ${fmtDate(req.date_to)}</dd></div>
     <div><dt>Preis</dt><dd><b>${eur(req.price_driver + req.price_fee)}</b> <small>(${eur(req.price_driver)} Fahrer + ${eur(req.price_fee)} Vermittlung)</small></dd></div></dl>
     ${timeline(req.status)}
+    ${req.status === 'offen' ? html`<form method="post" action="/sendung/${req.token}/vorlieben" class="prefs-inline"><label class="check"><input type="checkbox" name="rated_only" value="1"${req.rated_only ? raw(' checked') : ''}> Nur Fahrer mit Bewertungen</label><button class="btn btn-xs btn-ghost">Speichern</button></form>` : ''}
   </div>
   ${done ? confirmedCard(done, 'sender', req, ratingsFor(done.m.id)) : ''}
-  ${!done && offers.length ? html`<div class="card"><h2>Angebote von Fahrern</h2>${offers.map(({ m, ride }) => {
+  ${!done ? swipeDeck('Angebote durchwischen', 'Nach rechts wischen = Fahrer annehmen, nach links = überspringen.', offers.map(({ m, ride }) => {
+    const r = ratingOf(ride.email);
+    return { yes: `/sendung/${req.token}/annehmen/${m.id}`, body: html`<p class="eyebrow">Angebot</p>
+      <h3 class="swipe-route">${ride.name}</h3>
+      <p>${r && r.n ? html`<span class="stars-s">${stars(r.avg)}</span> ${r.n} Bewertung${r.n === 1 ? '' : 'en'}` : html`<span class="tag tag-new">Neu dabei</span>`}</p>
+      <dl class="swipe-facts"><div><dt>Fahrt</dt><dd>${fmtDate(ride.date)}</dd></div>
+      <div><dt>Strecke</dt><dd>${ride.from_city}${ride.via ? ` über ${ride.via}` : ''} → ${ride.to_city}</dd></div>
+      ${ride.vehicle ? html`<div><dt>Auto</dt><dd>${ride.vehicle}</dd></div>` : ''}</dl>` };
+  }), 'Annehmen') : ''}
+  ${!done && offers.length ? html`<div class="card" data-swipe-list><h2>Angebote von Fahrern</h2>${offers.map(({ m, ride }) => {
     const r = ratingOf(ride.email);
     return html`<div class="offer"><div><b>${ride.name}</b> ${r && r.n ? html`<span class="stars-s">${stars(r.avg)} (${r.n})</span>` : html`<span class="tag tag-new">Neu</span>`}
       <p>${fmtDate(ride.date)} – ${ride.from_city}${ride.via ? ` über ${ride.via}` : ''} → ${ride.to_city}${ride.vehicle ? ` – ${ride.vehicle}` : ''}</p></div>
@@ -288,15 +318,54 @@ function fahrt(ride, { hits, matches, msg, err, ratingsFor }) {
   ${msg ? html`<div class="notice">${msg}</div>` : ''}${err ? html`<div class="alert">${err}</div>` : ''}
   <div class="card"><div class="head-row"><div><p class="eyebrow">Fahrt am ${fmtDate(ride.date)}</p><h1>${ride.from_city}${ride.via ? html` <small>über ${ride.via}</small>` : ''} → ${ride.to_city}</h1></div><span class="tag">Platz bis ${ride.max_size}</span></div></div>
   ${active.map((x) => confirmedCard(x, 'driver', null, ratingsFor(x.m.id)))}
-  ${proposals.length ? html`<div class="card"><h2>Vorschläge für dich</h2>${proposals.map(({ m, req }) => reqRow(req, m.detour_km, html`
+  <details class="card prefs"><summary><b>Deine Vorlieben</b> <span class="muted small">${ride.accepts ? geo.acceptsList(ride).map((c) => geo.CATEGORIES[c]).join(' · ') : 'Nimmt alles mit'}${ride.max_detour_km ? ` · Umweg bis ${ride.max_detour_km} km` : ''}</span></summary>
+    <form method="post" action="/fahrt/${ride.token}/vorlieben" class="form">${prefsFields(ride)}<button class="btn btn-sm">Speichern</button></form></details>
+  ${swipeDeck('Durchwischen', 'Nach rechts wischen = mitnehmen, nach links = nein.', [
+    ...proposals.map(({ m, req }) => ({ body: reqCardBody(req, m.detour_km, 'Vorschlag für dich'), yes: `/fahrt/${ride.token}/zusagen/${m.id}`, no: `/fahrt/${ride.token}/ablehnen/${m.id}` })),
+    ...open.map(({ req, m }) => ({ body: reqCardBody(req, m.detourKm, 'Mitnahme-Wunsch'), yes: `/fahrt/${ride.token}/anbieten/${req.id}` })),
+  ], 'Mitnehmen')}
+  ${proposals.length ? html`<div class="card" data-swipe-list><h2>Vorschläge für dich</h2>${proposals.map(({ m, req }) => reqRow(req, m.detour_km, html`
     <form method="post" action="/fahrt/${ride.token}/zusagen/${m.id}"><button class="btn">Zusagen</button></form>
     <form method="post" action="/fahrt/${ride.token}/ablehnen/${m.id}"><button class="btn btn-ghost">Nein danke</button></form>`))}</div>` : ''}
   ${waiting.length ? html`<div class="card"><h2>Angeboten, wartet auf Bestätigung</h2>${waiting.map(({ req, m }) => reqRow(req, m.detour_km, html`<span class="muted">Absender ist informiert</span>`))}</div>` : ''}
-  <div class="card"><h2>Mitnahme-Wünsche auf deiner Strecke</h2>
+  <div class="card"${open.length ? raw(' data-swipe-list') : ''}><h2>Mitnahme-Wünsche auf deiner Strecke</h2>
   ${open.length ? open.map(({ req, m }) => reqRow(req, m.detourKm, html`<form method="post" action="/fahrt/${ride.token}/anbieten/${req.id}"><button class="btn">Mitnehmen</button></form>`))
     : html`<p>Gerade sucht niemand auf deiner Strecke. Wir schreiben dir, sobald eine passende Anfrage kommt.</p>`}</div>
   <p class="small muted">Diese Seite ist dein persönlicher Link. Teile ihn nicht.</p>
 </div></section>`);
+}
+
+const ICON_NO = raw('<svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></svg>');
+const ICON_YES = raw('<svg viewBox="0 0 24 24" width="28" height="28" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>');
+
+// Wisch-Stapel (wie bei Tinder): rechts = ja, links = nein/überspringen.
+// Ohne JavaScript funktionieren die Knöpfe als normale Formulare.
+function swipeDeck(title, hint, items, yesLabel) {
+  if (!items.length) return '';
+  return html`<div class="card swipe-wrap" data-swipe>
+  <div class="head-row"><h2>${title}</h2><span class="muted small" data-swipe-count>${items.length} offen</span></div>
+  <p class="muted small swipe-hint">${hint}</p>
+  <div class="swipe-stack" tabindex="0" aria-label="${title}: Pfeil rechts = ${yesLabel}, Pfeil links = nein">
+    ${items.map((it) => html`<article class="swipe-card">
+      <span class="stamp stamp-yes" aria-hidden="true">${yesLabel}</span><span class="stamp stamp-no" aria-hidden="true">Nein</span>
+      ${it.body}
+      <div class="swipe-btns">
+        ${it.no ? html`<form method="post" action="${it.no}"><button class="swipe-no" aria-label="Nein">${ICON_NO}</button></form>` : html`<button type="button" class="swipe-no" aria-label="Überspringen">${ICON_NO}</button>`}
+        <form method="post" action="${it.yes}"><button class="swipe-yes" aria-label="${yesLabel}">${ICON_YES}</button></form>
+      </div>
+    </article>`)}
+    <div class="swipe-empty"><b>Alles durchgesehen.</b><p class="muted">Neue Treffer kommen per E-Mail.</p></div>
+  </div></div>`;
+}
+
+function reqCardBody(req, detourKm, kind) {
+  return html`<p class="eyebrow">${kind}</p>
+  <h3 class="swipe-route">${req.from_city} → ${req.to_city}</h3>
+  <p class="swipe-what">${req.description}${req.category ? html` <span class="tag">${geo.CATEGORIES[req.category]}</span>` : ''}</p>
+  <dl class="swipe-facts"><div><dt>Größe</dt><dd>${sizeTxt(req.size)}</dd></div>
+  <div><dt>Wann</dt><dd>${fmtDate(req.date_from)} – ${fmtDate(req.date_to)}</dd></div>
+  ${detourKm != null ? html`<div><dt>Umweg</dt><dd>ca. ${detourKm} km</dd></div>` : ''}</dl>
+  <p class="swipe-earn">${eur(req.price_driver)} <small>für dich</small></p>`;
 }
 
 function reqRow(req, detourKm, actions) {

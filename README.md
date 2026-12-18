@@ -30,6 +30,16 @@ DB_FILE=./data/nimmmalmit.db node scripts/demo-daten.js   # Beispieldaten für e
 npm test
 ```
 
+## Browser-Demo (ohne Server)
+
+`npm run demo` baut nach `demo/dist` eine Version, in der die echte App komplett im Browser läuft (sql.js statt SQLite-Datei, Beispieldaten, keine Mails). Diese Dateien liegen als Claude-Artifact online. Daten bleiben im Browser des Besuchers.
+
+## Demo online (Render, kostenlos)
+
+`render.yaml` beschreibt eine Demo-Instanz: auf [render.com](https://render.com) mit GitHub anmelden, **New → Blueprint**, dieses Repo wählen, bestätigen. Nach ein paar Minuten läuft die Seite unter `https://nimmmalmit-….onrender.com`, mit Beispieldaten. Das Backoffice-Passwort (`ADMIN_PASSWORD`) steht im Render-Dashboard unter *Environment*.
+
+Free-Plan: Die Seite schläft nach 15 Minuten ohne Besuch ein (erster Aufruf dauert dann ca. 1 Minute) und die Datenbank wird bei jedem Neustart auf die Beispieldaten zurückgesetzt. Für echten Betrieb siehe unten.
+
 ## Live schalten auf www.nimmmalmit.de
 
 1. Server mit Docker, DNS-A-Records für `nimmmalmit.de` und `www.nimmmalmit.de` auf den Server.

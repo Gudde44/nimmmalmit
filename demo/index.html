@@ -1,0 +1,19 @@
+<!DOCTYPE html>
+<html lang="de"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>nimmmalmit – Demo</title>
+<meta name="claude:search" content="Klickbare Demo von nimmmalmit, einer Mitfahrzentrale für Sachen: Wer eine Strecke sowieso fährt, nimmt im Kofferraum etwas mit. Man kann Sendungen anlegen, Fahrten anbieten, vermitteln, Codes bestätigen, bewerten und das Backoffice ansehen. Look wie ein Autobahn-Wegweiser in Blau und Gelb.">
+<link rel="stylesheet" href="style.css">
+<style>
+#demo{background:#f6b400;color:#111;font:600 14px/1.4 Overpass,system-ui,sans-serif;padding:8px 16px;display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center}
+#demo b{font-weight:800}#demo code{font:inherit;background:#0001;padding:1px 6px;border-radius:4px}
+#views{display:flex;flex-wrap:wrap;gap:4px 12px}#views a{color:#0b4c8c;font-weight:700}
+#reset{margin-left:auto;font:inherit;background:#111;color:#fff;border:0;border-radius:6px;padding:6px 12px;cursor:pointer;min-height:32px}
+#reset:focus-visible,#views a:focus-visible{outline:3px solid #0b4c8c;outline-offset:2px}
+</style>
+</head><body>
+<div id="demo"><b>Demo</b><span>Daten bleiben nur in deinem Browser, es werden keine Mails verschickt.</span><nav id="views" aria-label="Demo-Ansichten"></nav><button id="reset" type="button">Demo zurücksetzen</button></div>
+<div id="app"><p style="padding:40px 16px">Demo wird geladen …</p></div>
+<script src="sql-asm.js"></script>
+<script src="app.js"></script>
+</body></html>

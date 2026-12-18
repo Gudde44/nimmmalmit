@@ -235,3 +235,42 @@ input, textarea, select { font: inherit; }
 .shield, .sign-plate b, .sign-plate em, .quick .btn, .sign-row b { white-space: nowrap; }
 .sign-plate { gap: 12px; }
 .card h2 { font-size: 1.4rem; }
+
+/* Wisch-Stapel */
+.swipe-stack { position: relative; height: 360px; margin: 8px auto 0; max-width: 420px; outline: none; touch-action: pan-y; }
+.swipe-stack:focus-visible { outline: 3px solid var(--yellow); outline-offset: 6px; border-radius: 16px; }
+.swipe-card { position: absolute; inset: 0; background: #fff; border: 2px solid var(--blue); border-radius: 16px; padding: 22px 22px 84px; box-shadow: 0 18px 36px -18px rgba(11,76,140,.5); user-select: none; cursor: grab; overflow: hidden; transition: transform .25s ease, opacity .25s ease; }
+.swipe-card.dragging { transition: none; cursor: grabbing; }
+.swipe-route { font-size: 1.6rem; line-height: 1.1; margin: 0 0 .4em; color: var(--blue); }
+.swipe-what { font-size: 1.05rem; margin: 0 0 .8em; }
+.swipe-facts { display: grid; grid-template-columns: auto 1fr; gap: 4px 14px; margin: 0; font-size: .95rem; }
+.swipe-facts div { display: contents; } .swipe-facts dt { color: #5b6573; } .swipe-facts dd { margin: 0; font-weight: 600; }
+.swipe-earn { position: absolute; left: 22px; bottom: 26px; margin: 0; font-size: 1.7rem; font-weight: 800; color: #12804a; }
+.swipe-earn small { font-size: .85rem; font-weight: 600; color: #5b6573; }
+.swipe-btns { position: absolute; right: 18px; bottom: 16px; display: flex; gap: 12px; }
+.swipe-btns form { margin: 0; }
+.swipe-btns button { width: 56px; height: 56px; border-radius: 50%; display: grid; place-items: center; padding: 0; cursor: pointer; border: 2px solid; }
+.swipe-no { background: #fff; color: #b3261e; border-color: #b3261e !important; }
+.swipe-yes { background: var(--blue); color: #fff; border-color: var(--blue) !important; }
+.swipe-btns button:focus-visible { outline: 3px solid var(--yellow); outline-offset: 2px; }
+.stamp { position: absolute; top: 22px; padding: 4px 12px; border: 3px solid; border-radius: 8px; font-weight: 800; font-size: 1.2rem; text-transform: uppercase; opacity: 0; pointer-events: none; }
+.stamp-yes { right: 18px; color: #12804a; transform: rotate(10deg); }
+.stamp-no { left: 18px; color: #b3261e; transform: rotate(-10deg); }
+.swipe-empty { position: absolute; inset: 0; display: none; place-content: center; text-align: center; border: 2px dashed #c5d3e3; border-radius: 16px; }
+.swipe-stack.done .swipe-empty { display: grid; }
+@media (prefers-reduced-motion: reduce) { .swipe-card { transition: none; } }
+
+/* Vorlieben */
+.chips { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
+.chip input { position: absolute; opacity: 0; pointer-events: none; }
+.chip span { display: inline-block; padding: .45em .9em; border: 1.5px solid #b8c4d2; border-radius: 999px; font-weight: 600; font-size: .9rem; cursor: pointer; background: #fff; min-height: 36px; }
+.chip input:checked + span { background: var(--blue); border-color: var(--blue); color: #fff; }
+.chip input:focus-visible + span { outline: 3px solid var(--yellow); outline-offset: 2px; }
+.prefs summary { cursor: pointer; display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: baseline; }
+.prefs form { margin-top: 14px; }
+.prefs-inline { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 12px; }
+.prefs-inline .check { margin: 0; }
+.form-grid > *, .row > *, .size-pick > * { min-width: 0; }
+.chip, .size-pick label { position: relative; }
+.chip input, .size-pick input { left: 0; top: 0; width: 1px; height: 1px; }
+.check { display: block; } .check input { margin: 0 8px 0 0; vertical-align: -2px; }

@@ -57,6 +57,7 @@ function createMarket(db, send, baseUrl) {
       from_city: geo.normCity(b.from_city), to_city: geo.normCity(b.to_city),
       date_from: clean(b.date_from, 10), date_to: clean(b.date_to, 10) || clean(b.date_from, 10),
       size: geo.SIZES[b.size] ? b.size : null,
+      category: geo.CATEGORIES[b.category] ? b.category : null, rated_only: b.rated_only ? 1 : 0,
       description: clean(b.description, 600), item_value: b.item_value ? Math.max(0, parseInt(b.item_value, 10) || 0) : null,
       listing_url: /^https?:\/\//.test(b.listing_url || '') ? clean(b.listing_url, 300) : null,
     };
@@ -69,10 +70,40 @@ function createMarket(db, send, baseUrl) {
     if (!validDate(r.date_from) || !validDate(r.date_to)) errors.push('Bitte gib einen Zeitraum an.');
     else if (r.date_to < r.date_from) errors.push('Das Enddatum liegt vor dem Startdatum.');
     if (!r.size) errors.push('Bitte wähle eine Größe.');
+    if (b.prefs && !r.category) errors.push('Bitte wähle, was für eine Art Sache es ist.');
     if (!r.description) errors.push('Bitte beschreibe kurz, was mit soll.');
     if (!b.agb) errors.push('Bitte bestätige, dass nichts Verbotenes mitgeschickt wird.');
     return { r, errors };
   }
+
+  // Vorlieben des Fahrers: was er mitnimmt (null = alles) und wie viel Umweg höchstens.
+  function parsePrefs(b) {
+    const picked = [].concat(b.accepts || []).filter((c) => geo.CATEGORIES[c]);
+    const all = Object.keys(geo.CATEGORIES);
+    const detour = parseInt(b.max_detour_km, 10);
+    // Ohne Vorlieben-Formular (b.prefs fehlt) nimmt der Fahrer alles mit.
+    return {
+      accepts: !b.prefs || picked.length === all.length ? null : picked.join(','),
+      max_detour_km: geo.DETOUR_CHOICES.includes(detour) ? detour : null,
+    };
+  }
+
+  function setRidePrefs(rideToken, b) {
+    const ride = q.rideByToken.get(rideToken);
+    if (!ride) throw new UserError('Fahrt nicht gefunden.');
+    const p = parsePrefs(b);
+    if (p.accepts === '') throw new UserError('Bitte hak mindestens eine Art von Sachen an.');
+    db.prepare('UPDATE rides SET accepts = ?, max_detour_km = ? WHERE id = ?').run(p.accepts, p.max_detour_km, ride.id);
+  }
+
+  function setRequestPrefs(reqToken, b) {
+    const req = q.reqByToken.get(reqToken);
+    if (!req) throw new UserError('Sendung nicht gefunden.');
+    db.prepare('UPDATE requests SET rated_only = ? WHERE id = ?').run(b.rated_only ? 1 : 0, req.id);
+  }
+
+  // Vorlieben des Absenders: nur Fahrer mit Bewertung.
+  const senderOk = (req, ride) => !req.rated_only || (driverRating(ride.email) || {}).n > 0;
 
   function parseRide(b) {
     const via = clean(b.via, 200).split(',').map((s) => s.trim()).filter(Boolean);
@@ -84,6 +115,7 @@ function createMarket(db, send, baseUrl) {
       date: clean(b.date, 10), max_size: geo.SIZES[b.max_size] ? b.max_size : null,
       ride_url: /^https?:\/\//.test(b.ride_url || '') ? clean(b.ride_url, 300) : null,
       vehicle: clean(b.vehicle, 60) || null,
+      ...parsePrefs(b),
     };
     const errors = [];
     if (!r.name) errors.push('Bitte gib deinen Namen an.');
@@ -94,6 +126,7 @@ function createMarket(db, send, baseUrl) {
     if (viaNorm.some((v) => !v)) errors.push('Zwischenstopps: Bitte nur Städte aus der Liste, mit Komma getrennt.');
     if (!validDate(r.date)) errors.push('Bitte gib das Datum der Fahrt an.');
     if (!r.max_size) errors.push('Bitte wähle, wie viel Platz frei ist.');
+    if (r.accepts === '') errors.push('Bitte hak mindestens eine Art von Sachen an, die du mitnimmst.');
     if (!b.agb) errors.push('Bitte bestätige die Regeln für Fahrer.');
     return { r, errors };
   }
@@ -102,7 +135,7 @@ function createMarket(db, send, baseUrl) {
     if (req.status !== 'offen') return [];
     return q.activeRides.all(today())
       .map((ride) => ({ ride, m: geo.matchRideRequest(ride, req) }))
-      .filter((x) => x.m)
+      .filter((x) => x.m && senderOk(req, x.ride))
       .sort((a, b) => a.m.detourKm - b.m.detourKm);
   }
 
@@ -110,7 +143,7 @@ function createMarket(db, send, baseUrl) {
     if (ride.status !== 'aktiv') return [];
     return q.openRequests.all(today())
       .map((req) => ({ req, m: geo.matchRideRequest(ride, req) }))
-      .filter((x) => x.m)
+      .filter((x) => x.m && senderOk(x.req, ride))
       .sort((a, b) => a.m.detourKm - b.m.detourKm);
   }
 
@@ -120,9 +153,9 @@ function createMarket(db, send, baseUrl) {
     const p = geo.price(r.from_city, r.to_city, r.size);
     const t = token();
     const { lastInsertRowid: id } = db.prepare(`INSERT INTO requests
-      (token, name, email, phone, from_city, to_city, date_from, date_to, size, description, item_value, listing_url, price_driver, price_fee, distance_km)
-      VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`).run(
-      t, r.name, r.email, r.phone, r.from_city, r.to_city, r.date_from, r.date_to, r.size,
+      (token, name, email, phone, from_city, to_city, date_from, date_to, size, category, rated_only, description, item_value, listing_url, price_driver, price_fee, distance_km)
+      VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`).run(
+      t, r.name, r.email, r.phone, r.from_city, r.to_city, r.date_from, r.date_to, r.size, r.category, r.rated_only,
       r.description, r.item_value, r.listing_url, p.driver, p.fee, p.distance);
     const req = q.req.get(id);
     const hits = ridesForRequest(req);
@@ -143,9 +176,9 @@ function createMarket(db, send, baseUrl) {
     if (errors.length) return { errors, values: body };
     const t = token();
     const { lastInsertRowid: id } = db.prepare(`INSERT INTO rides
-      (token, name, email, phone, from_city, via, to_city, date, max_size, ride_url, vehicle)
-      VALUES (?,?,?,?,?,?,?,?,?,?,?)`).run(
-      t, r.name, r.email, r.phone, r.from_city, r.via, r.to_city, r.date, r.max_size, r.ride_url, r.vehicle);
+      (token, name, email, phone, from_city, via, to_city, date, max_size, ride_url, vehicle, accepts, max_detour_km)
+      VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)`).run(
+      t, r.name, r.email, r.phone, r.from_city, r.via, r.to_city, r.date, r.max_size, r.ride_url, r.vehicle, r.accepts, r.max_detour_km);
     const ride = q.ride.get(id);
     const hits = requestsForRide(ride);
     await send(r.email, `Deine Fahrt ${r.from_city} → ${r.to_city} am ${r.date}`,
@@ -311,7 +344,7 @@ function createMarket(db, send, baseUrl) {
   return {
     q, createRequest, createRide, ridesForRequest, requestsForRide,
     driverOffer, adminPropose, driverAccept, driverDecline, senderAccept, confirmCode,
-    rate, ratingsFor, driverRating, stats,
+    rate, ratingsFor, driverRating, stats, setRidePrefs, setRequestPrefs,
   };
 }
 
