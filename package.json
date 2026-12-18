@@ -1,0 +1,20 @@
+{
+  "name": "nimmmalmit",
+  "version": "1.0.0",
+  "description": "Mitfahrzentrale für Sachen",
+  "main": "server.js",
+  "scripts": {
+    "start": "node --no-warnings server.js",
+    "dev": "node --no-warnings --watch server.js",
+    "test": "node --no-warnings --test test/*.test.js"
+  },
+  "license": "UNLICENSED",
+  "dependencies": {
+    "express": "^4.22.3",
+    "nodemailer": "^10.6.7"
+  },
+  "private": true,
+  "engines": {
+    "node": ">=22.5"
+  }
+}

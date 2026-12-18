@@ -1,0 +1,8 @@
+nimmmalmit.de {
+	redir https://www.nimmmalmit.de{uri} permanent
+}
+
+www.nimmmalmit.de {
+	encode zstd gzip
+	reverse_proxy app:3000
+}
