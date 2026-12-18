@@ -26,6 +26,8 @@ const day = (n) => new Date(Date.now() + n * 864e5).toISOString().slice(0, 10);
     ['Ben F.', 'Stuttgart', 'Würzburg', 2, 9, 'XL', 'Sofa von Kleinanzeigen (2-Sitzer)'],
     ['Lena H.', 'Nürnberg', 'Berlin', 1, 6, 'M', 'Umzugskarton mit Büchern'],
     ['Kai P.', 'Hamburg', 'München', 3, 10, 'S', 'Vergessener Laptop'],
+    ['Jule N.', 'Frankfurt', 'Leipzig', 0, 6, 'S', 'Geburtstagsgeschenk für Oma'],
+    ['Max L.', 'Erfurt', 'Berlin', 1, 9, 'M', 'Gitarre im Koffer'],
   ];
   const reqTokens = [];
   for (const [name, from_city, to_city, a, b, size, description] of reqs) {

@@ -239,7 +239,16 @@ function sendung(req, { matches, hits, msg, err, ratingOf, ratingsFor }) {
     ${timeline(req.status)}
   </div>
   ${done ? confirmedCard(done, 'sender', req, ratingsFor(done.m.id)) : ''}
-  ${!done && offers.length ? html`<div class="card"><h2>Angebote von Fahrern</h2>${offers.map(({ m, ride }) => {
+  ${!done ? swipeDeck('Angebote durchwischen', 'Nach rechts wischen = Fahrer annehmen, nach links = überspringen.', offers.map(({ m, ride }) => {
+    const r = ratingOf(ride.email);
+    return { yes: `/sendung/${req.token}/annehmen/${m.id}`, body: html`<p class="eyebrow">Angebot</p>
+      <h3 class="swipe-route">${ride.name}</h3>
+      <p>${r && r.n ? html`<span class="stars-s">${stars(r.avg)}</span> ${r.n} Bewertung${r.n === 1 ? '' : 'en'}` : html`<span class="tag tag-new">Neu dabei</span>`}</p>
+      <dl class="swipe-facts"><div><dt>Fahrt</dt><dd>${fmtDate(ride.date)}</dd></div>
+      <div><dt>Strecke</dt><dd>${ride.from_city}${ride.via ? ` über ${ride.via}` : ''} → ${ride.to_city}</dd></div>
+      ${ride.vehicle ? html`<div><dt>Auto</dt><dd>${ride.vehicle}</dd></div>` : ''}</dl>` };
+  }), 'Annehmen') : ''}
+  ${!done && offers.length ? html`<div class="card" data-swipe-list><h2>Angebote von Fahrern</h2>${offers.map(({ m, ride }) => {
     const r = ratingOf(ride.email);
     return html`<div class="offer"><div><b>${ride.name}</b> ${r && r.n ? html`<span class="stars-s">${stars(r.avg)} (${r.n})</span>` : html`<span class="tag tag-new">Neu</span>`}
       <p>${fmtDate(ride.date)} – ${ride.from_city}${ride.via ? ` über ${ride.via}` : ''} → ${ride.to_city}${ride.vehicle ? ` – ${ride.vehicle}` : ''}</p></div>
@@ -288,15 +297,52 @@ function fahrt(ride, { hits, matches, msg, err, ratingsFor }) {
   ${msg ? html`<div class="notice">${msg}</div>` : ''}${err ? html`<div class="alert">${err}</div>` : ''}
   <div class="card"><div class="head-row"><div><p class="eyebrow">Fahrt am ${fmtDate(ride.date)}</p><h1>${ride.from_city}${ride.via ? html` <small>über ${ride.via}</small>` : ''} → ${ride.to_city}</h1></div><span class="tag">Platz bis ${ride.max_size}</span></div></div>
   ${active.map((x) => confirmedCard(x, 'driver', null, ratingsFor(x.m.id)))}
-  ${proposals.length ? html`<div class="card"><h2>Vorschläge für dich</h2>${proposals.map(({ m, req }) => reqRow(req, m.detour_km, html`
+  ${swipeDeck('Durchwischen', 'Nach rechts wischen = mitnehmen, nach links = nein.', [
+    ...proposals.map(({ m, req }) => ({ body: reqCardBody(req, m.detour_km, 'Vorschlag für dich'), yes: `/fahrt/${ride.token}/zusagen/${m.id}`, no: `/fahrt/${ride.token}/ablehnen/${m.id}` })),
+    ...open.map(({ req, m }) => ({ body: reqCardBody(req, m.detourKm, 'Mitnahme-Wunsch'), yes: `/fahrt/${ride.token}/anbieten/${req.id}` })),
+  ], 'Mitnehmen')}
+  ${proposals.length ? html`<div class="card" data-swipe-list><h2>Vorschläge für dich</h2>${proposals.map(({ m, req }) => reqRow(req, m.detour_km, html`
     <form method="post" action="/fahrt/${ride.token}/zusagen/${m.id}"><button class="btn">Zusagen</button></form>
     <form method="post" action="/fahrt/${ride.token}/ablehnen/${m.id}"><button class="btn btn-ghost">Nein danke</button></form>`))}</div>` : ''}
   ${waiting.length ? html`<div class="card"><h2>Angeboten, wartet auf Bestätigung</h2>${waiting.map(({ req, m }) => reqRow(req, m.detour_km, html`<span class="muted">Absender ist informiert</span>`))}</div>` : ''}
-  <div class="card"><h2>Mitnahme-Wünsche auf deiner Strecke</h2>
+  <div class="card"${open.length ? raw(' data-swipe-list') : ''}><h2>Mitnahme-Wünsche auf deiner Strecke</h2>
   ${open.length ? open.map(({ req, m }) => reqRow(req, m.detourKm, html`<form method="post" action="/fahrt/${ride.token}/anbieten/${req.id}"><button class="btn">Mitnehmen</button></form>`))
     : html`<p>Gerade sucht niemand auf deiner Strecke. Wir schreiben dir, sobald eine passende Anfrage kommt.</p>`}</div>
   <p class="small muted">Diese Seite ist dein persönlicher Link. Teile ihn nicht.</p>
 </div></section>`);
+}
+
+const ICON_NO = raw('<svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></svg>');
+const ICON_YES = raw('<svg viewBox="0 0 24 24" width="28" height="28" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>');
+
+// Wisch-Stapel (wie bei Tinder): rechts = ja, links = nein/überspringen.
+// Ohne JavaScript funktionieren die Knöpfe als normale Formulare.
+function swipeDeck(title, hint, items, yesLabel) {
+  if (!items.length) return '';
+  return html`<div class="card swipe-wrap" data-swipe>
+  <div class="head-row"><h2>${title}</h2><span class="muted small" data-swipe-count>${items.length} offen</span></div>
+  <p class="muted small swipe-hint">${hint}</p>
+  <div class="swipe-stack" tabindex="0" aria-label="${title}: Pfeil rechts = ${yesLabel}, Pfeil links = nein">
+    ${items.map((it) => html`<article class="swipe-card">
+      <span class="stamp stamp-yes" aria-hidden="true">${yesLabel}</span><span class="stamp stamp-no" aria-hidden="true">Nein</span>
+      ${it.body}
+      <div class="swipe-btns">
+        ${it.no ? html`<form method="post" action="${it.no}"><button class="swipe-no" aria-label="Nein">${ICON_NO}</button></form>` : html`<button type="button" class="swipe-no" aria-label="Überspringen">${ICON_NO}</button>`}
+        <form method="post" action="${it.yes}"><button class="swipe-yes" aria-label="${yesLabel}">${ICON_YES}</button></form>
+      </div>
+    </article>`)}
+    <div class="swipe-empty"><b>Alles durchgesehen.</b><p class="muted">Neue Treffer kommen per E-Mail.</p></div>
+  </div></div>`;
+}
+
+function reqCardBody(req, detourKm, kind) {
+  return html`<p class="eyebrow">${kind}</p>
+  <h3 class="swipe-route">${req.from_city} → ${req.to_city}</h3>
+  <p class="swipe-what">${req.description}</p>
+  <dl class="swipe-facts"><div><dt>Größe</dt><dd>${sizeTxt(req.size)}</dd></div>
+  <div><dt>Wann</dt><dd>${fmtDate(req.date_from)} – ${fmtDate(req.date_to)}</dd></div>
+  ${detourKm != null ? html`<div><dt>Umweg</dt><dd>ca. ${detourKm} km</dd></div>` : ''}</dl>
+  <p class="swipe-earn">${eur(req.price_driver)} <small>für dich</small></p>`;
 }
 
 function reqRow(req, detourKm, actions) {

@@ -6,7 +6,7 @@ const { setSQL } = require('./shims/sqlite');
 const { createApp } = require('../src/app');
 const pricing = require('./gen/price-script');
 
-const KEY = 'nimmmalmit-demo-db-v1';
+const KEY = 'nimmmalmit-demo-db-v2';
 const day = (n) => { const d = new Date(Date.now() + n * 864e5); return new Date(d - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 10); };
 const $ = (s) => document.querySelector(s);
 let ctx; // { app, db, market }
@@ -31,6 +31,8 @@ async function seed(market) {
     ['Ben F.', 'Stuttgart', 'Würzburg', 2, 9, 'XL', 'Sofa von Kleinanzeigen (2-Sitzer)'],
     ['Lena H.', 'Nürnberg', 'Berlin', 1, 6, 'M', 'Umzugskarton mit Büchern'],
     ['Kai P.', 'Hamburg', 'München', 3, 10, 'S', 'Vergessener Laptop'],
+    ['Jule N.', 'Frankfurt', 'Leipzig', 0, 6, 'S', 'Geburtstagsgeschenk für Oma'],
+    ['Max L.', 'Erfurt', 'Berlin', 1, 9, 'M', 'Gitarre im Koffer'],
   ];
   const rq = [];
   for (const [name, from_city, to_city, a, b, size, description] of reqs) {

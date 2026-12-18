@@ -10,9 +10,8 @@ fs.rmSync(dist, { recursive: true, force: true });
 fs.mkdirSync(path.join(dist, 'fonts'), { recursive: true });
 fs.mkdirSync(path.join(__dirname, 'gen'), { recursive: true });
 
-// public/app.js (Live-Preis) als aufrufbare Funktion, damit es nach jedem Seitenwechsel läuft.
-const priceJs = fs.readFileSync(path.join(root, 'public/app.js'), 'utf8')
-  .replace(/^\(function \(\) \{/m, 'module.exports = function () {').replace(/\}\)\(\);\s*$/, '};\n');
+// public/app.js (Live-Preis, Wisch-Stapel) als aufrufbare Funktion, damit es nach jedem Seitenwechsel läuft.
+const priceJs = `module.exports = function () {\n${fs.readFileSync(path.join(root, 'public/app.js'), 'utf8')}\n};\n`;
 fs.writeFileSync(path.join(__dirname, 'gen/price-script.js'), priceJs);
 
 const shim = (f) => path.join(__dirname, 'shims', f);
